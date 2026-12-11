@@ -89,6 +89,24 @@ export class InputJournal {
     return this.#events.findLast((entry) => entry.type === 'compositionupdate' && entry.value);
   }
 
+  compositionMark() {
+    const live = new Set();
+    for (const event of this.#events) {
+      if (event.session === null) continue;
+      if (event.type === 'compositionstart') live.add(event.session);
+      else if (event.type === 'compositionend') live.delete(event.session);
+    }
+    return { serial: this.#serial, live };
+  }
+
+  compositionSince(mark) {
+    const pending = (session) => session !== null && mark.live.has(session);
+    return {
+      events: this.#events.filter((row) => row.serial > mark.serial || pending(row.session)),
+      frames: this.#frames.filter((row) => row.event > mark.serial || pending(row.session))
+    };
+  }
+
   recent(limit = 40) {
     return this.#events.slice(-limit).reverse();
   }

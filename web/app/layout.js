@@ -212,7 +212,7 @@ function createComparison() {
     rows: list('comparison-rows', 'comparison-rows'),
     summary: note('comparison-summary')
   };
-  controls.host = node('div', { id: 'comparison-body' }, [controls.summary, controls.rows]);
+  controls.host = node('div', { id: 'comparison-body', attrs: { hidden: '' } }, [controls.summary, controls.rows]);
   return {
     controls,
     wrapper: region('comparison', '候选轮次对照', [controls.button, controls.host])

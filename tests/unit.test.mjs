@@ -11,6 +11,7 @@ import { DraftShelf } from '../web/review/drafts.js';
 import { ProofApprovals } from '../web/review/approvals.js';
 import { deliveryChecklist, formatManuscript } from '../web/review/delivery.js';
 import { compareCompositions, compareRows } from '../web/diagnostics/comparison.js';
+import { InputJournal } from '../web/diagnostics/journal.js';
 import { summarizeWindow } from '../web/diagnostics/recording-review.js';
 import { applicationRequests } from '../web/preview/measure.js';
 
@@ -106,6 +107,39 @@ test('comparison pairs complete sequences and handles missing timing', () => {
   assert.equal(rows[0].elapsedMs, 5);
   assert.equal(rows[0].p95Ms, 4);
   assert.equal(compareRows(rows[0], { ...rows[0], p95Ms: null }).tailDeltaMs, null);
+});
+
+test('journal replays live composition rounds from their start', () => {
+  const clock = { now: () => 1, origin: 0, reset() {}, list: () => [] };
+  const journal = new InputJournal(clock);
+  const emit = (type, session, value = '') => journal.record({ type, session, value, section: 'a', browserStamp: 0 });
+  emit('compositionstart', 1);
+  emit('compositionupdate', 1, '何');
+  emit('compositionend', 1, '河');
+  const idle = journal.compositionMark();
+  assert.equal(idle.live.size, 0);
+  assert.equal(journal.compositionSince(idle).events.length, 0);
+  emit('compositionstart', 2);
+  const update = emit('compositionupdate', 2, '河口');
+  journal.claimFrame([update], { text: '河口', paragraphCount: 1 }, { callbackMs: 2, frameMs: 2, renderMs: 2, workMs: 1 });
+  const live = journal.compositionMark();
+  assert.deepEqual([...live.live], [2]);
+  emit('compositionend', 2, '河口');
+  emit('compositionstart', 3);
+  emit('compositionupdate', 3, '河');
+  const replay = journal.compositionSince(live);
+  assert.deepEqual(replay.events.map((row) => [row.session, row.type]), [
+    [2, 'compositionstart'],
+    [2, 'compositionupdate'],
+    [2, 'compositionend'],
+    [3, 'compositionstart'],
+    [3, 'compositionupdate']
+  ]);
+  assert.deepEqual(replay.frames.map((row) => row.session), [2]);
+  const rows = compareCompositions(replay.events, replay.frames);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 2);
+  assert.equal(rows[0].inputRoundCount, 1);
 });
 
 test('recording summaries keep sections and browser trust explicit', () => {

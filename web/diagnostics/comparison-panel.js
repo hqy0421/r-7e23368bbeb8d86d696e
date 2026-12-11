@@ -24,20 +24,35 @@ export class ComparisonPanel {
   constructor(journal, ui) {
     this.#journal = journal;
     this.#ui = ui;
-    ui.button.addEventListener('click', () => this.toggle());
     this.render();
   }
 
   toggle() {
-    this.#open = !this.#open;
+    if (this.#open) this.close();
+    else this.open();
+  }
+
+  open(mark = this.#journal.compositionMark()) {
+    if (this.#open) return;
+    this.#open = true;
     this.#events.length = 0;
     this.#frames.length = 0;
-    if (this.#open) {
-      this.#release = this.#journal.subscribe((kind, row) => this.accept(kind, row));
-    } else if (this.#release) {
+    const backlog = this.#journal.compositionSince(mark);
+    this.#events.push(...backlog.events);
+    this.#frames.push(...backlog.frames);
+    this.#release = this.#journal.subscribe((kind, row) => this.accept(kind, row));
+    this.render();
+  }
+
+  close() {
+    if (!this.#open) return;
+    this.#open = false;
+    if (this.#release) {
       this.#release();
       this.#release = null;
     }
+    this.#events.length = 0;
+    this.#frames.length = 0;
     this.render();
   }
 

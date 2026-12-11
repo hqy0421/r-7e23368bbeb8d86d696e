@@ -1,4 +1,4 @@
-import { ensure } from './dom.js';
+import { ensure, show } from './dom.js';
 import { createDesk } from './layout.js';
 import { EditingFlow } from './editing.js';
 import { Workspace } from './workspace.js';
@@ -12,7 +12,6 @@ import { FrameConductor } from '../diagnostics/conductor.js';
 import { RecordingPanel } from '../diagnostics/recording-panel.js';
 import { FramePanel } from '../diagnostics/frame-panel.js';
 import { RecordingReview } from '../diagnostics/recording-review.js';
-import { ComparisonPanel } from '../diagnostics/comparison-panel.js';
 import { ReviewPanel } from '../review/review-panel.js';
 
 const ui = createDesk(ensure('desk'));
@@ -26,7 +25,27 @@ const conductor = new FrameConductor(clock, journal, renderCandidate);
 new RecordingPanel(journal, ui.recording.controls);
 new FramePanel(ui.recording.controls.metrics, journal);
 new RecordingReview(journal, ui.recording.controls, jump);
-new ComparisonPanel(journal, ui.comparison.controls);
+
+const comparisonUi = ui.comparison.controls;
+let comparison = null;
+let comparisonLoading = null;
+comparisonUi.button.addEventListener('click', () => {
+  if (comparison) {
+    comparison.toggle();
+    return;
+  }
+  if (comparisonLoading) return;
+  const mark = journal.compositionMark();
+  comparisonLoading = import('../diagnostics/comparison-panel.js').then((module) => {
+    comparison = new module.ComparisonPanel(journal, comparisonUi);
+    comparison.open(mark);
+    comparisonLoading = null;
+  }, () => {
+    comparisonLoading = null;
+    comparisonUi.summary.textContent = '候选对照脚本未能载入，请再次尝试。';
+    show(comparisonUi.host, true);
+  });
+});
 
 const editing = new EditingFlow(ui.editor, read, {
   event: (entry) => journal.record(entry),

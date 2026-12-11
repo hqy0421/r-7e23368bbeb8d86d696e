@@ -60,6 +60,35 @@ test('opening a long sample reports real candidate frame timing and request tran
   }
 });
 
+test('comparison scripts load on demand and the panel follows live rounds', async () => {
+  const page = await chromium.page(server.url);
+  try {
+    const requested = 'performance.getEntriesByType("resource").map((entry) => entry.name)';
+    assert.ok(!(await page.evaluate(requested)).some((name) => name.includes('/diagnostics/comparison')));
+    assert.equal(await page.evaluate('document.querySelector("#comparison-body").hidden'), true);
+    await page.evaluate(selectText(0));
+    await page.compose('河');
+    await page.until('document.querySelector(".proof-candidate")?.textContent === "河"');
+    await page.click('#open-comparison');
+    await page.until('document.querySelector("#open-comparison").textContent === "关闭候选对照"');
+    await page.until(requested + '.some((name) => name.endsWith("/diagnostics/comparison-panel.js"))');
+    assert.ok((await page.evaluate(requested)).some((name) => name.endsWith('/diagnostics/comparison.js')));
+    await page.insert('河');
+    await page.until('document.querySelectorAll("#comparison-rows [data-comparison-session]").length === 1');
+    assert.equal(await page.evaluate('document.querySelector("#comparison-rows [data-comparison-session] strong").textContent'), '河');
+    await page.click('#open-comparison');
+    await page.click('#open-comparison');
+    await page.until('document.querySelector("#comparison-rows .empty") !== null');
+    assert.equal(await page.evaluate('document.querySelectorAll("#comparison-rows [data-comparison-session]").length'), 0);
+    await page.compose('河口');
+    await page.insert('河口');
+    await page.until('document.querySelectorAll("#comparison-rows [data-comparison-session]").length === 1');
+    assert.equal(await page.evaluate('document.querySelector("#comparison-rows [data-comparison-session] strong").textContent'), '河口');
+  } finally {
+    await page.close();
+  }
+});
+
 test('selected sample accepts ordinary edits and stores them across reuse', async () => {
   const page = await chromium.page(server.url);
   try {
